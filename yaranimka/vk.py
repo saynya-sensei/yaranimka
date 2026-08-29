@@ -110,8 +110,8 @@ class VKClient:
     def send_message(self, peer_id: int, text: str) -> int | None:
         """Отправка от лица сообщества — токен сообщества иначе и не умеет.
 
-        Возвращает идентификатор первой части: его хватает, чтобы потом
-        править сообщение через messages.edit.
+        Возвращает идентификатор первой части: сам бот его не использует,
+        но в логе он помогает найти сообщение вручную.
         """
         first: int | None = None
         for part in split_message(text):
@@ -130,32 +130,6 @@ class VKClient:
                 first = sent
             time.sleep(0.4)
         return first
-
-    def edit_message(self, peer_id: int, message_id: int, text: str) -> bool:
-        """Правка уже отправленного сообщения.
-
-        ВКонтакте разрешает править своё сообщение только сутки — ежедневному
-        дайджесту этого ровно хватает, на вчерашний бот уже и не смотрит.
-        Неудачу за аварию не считаем: пропущенная правка тише, чем лишнее
-        сообщение в беседе.
-        """
-        if self._dry_run:
-            log.info("[dry-run] правка %s в %s:\n%s", message_id, peer_id, text)
-            return True
-
-        try:
-            self.call(
-                "messages.edit",
-                peer_id=peer_id,
-                message_id=message_id,
-                message=text,
-                keep_forward_messages=1,
-                dont_parse_links=0,
-            )
-            return True
-        except VKError as exc:
-            log.warning("Сообщение не поправилось: %s", exc)
-            return False
 
     def remove_chat_user(self, chat_id: int, member_id: int) -> bool:
         """Исключить участника. chat_id — номер беседы, не peer_id.

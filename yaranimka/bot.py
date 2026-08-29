@@ -66,24 +66,19 @@ class Bot:
     def episodes_on(self, day: date) -> list[Episode]:
         return on_day(self._calendar(), day, self._cfg.tz, min_score=self._cfg.min_score)
 
-    def digest(self, day: date | None = None, *, updated: str | None = None) -> str:
+    def digest(self, day: date | None = None) -> str:
         """Дневной список — из сохранённого снимка, если он есть.
 
         Календарь в течение дня тает: вышедшую серию Shikimori переводит на
         следующую неделю. Пока снимок дня сохранён, отвечаем по нему — тогда
-        и команда «сегодня», и закреплённое сообщение показывают одно и то же,
-        вместе с уже найденными раздачами.
+        и команда «сегодня», и утреннее сообщение показывают одно и то же.
         """
         cfg = self._cfg
         today = self.now().date()
         day = day or today
 
         rows = self._state.watching(day)
-        if rows:
-            episodes = [row.to_episode() for row in rows]
-            releases = {row.key: row.releases for row in rows}
-        else:
-            episodes, releases = self.episodes_on(day), {}
+        episodes = [row.to_episode() for row in rows] if rows else self.episodes_on(day)
 
         # Новости и сезонный блок берём из снимка: при правке сообщения они
         # меняться не должны. Снимка нет — значит это предпросмотр, и всё
@@ -96,8 +91,7 @@ class Bot:
         return render.daily_digest(
             episodes, day, cfg.tz,
             today=today, max_items=cfg.max_items,
-            releases=releases, news=news, season=season,
-            hour=self.now().hour, updated=updated,
+            news=news, season=season, hour=self.now().hour,
         )
 
     def season(self, day: date) -> str:
@@ -283,20 +277,20 @@ class Bot:
         episodes = self.episodes_on(day)
         news, season = self.news(), self.season(day)
 
-        message_id = self._vk.send_message(cfg.peer_id, render.daily_digest(
+        self._vk.send_message(cfg.peer_id, render.daily_digest(
             episodes, day, cfg.tz,
             today=today, max_items=cfg.max_items,
             news=news, season=season, hour=self.now().hour,
         ))
 
-        # Дневной список сохраняем целиком: править сообщение потом будет
-        # нечем — как только серия выйдет, Shikimori уберёт её из календаря.
+        # Дневной список сохраняем целиком: календарь к вечеру растает,
+        # а команде «сегодня» и поиску раздач он нужен весь день.
         if cfg.watch:
             self.remember(episodes, day)
         if remember:
-            self._state.mark_digest(day, message_id, news, season)
+            self._state.mark_digest(day, news, season)
         self._state.save()
-        log.info("Дайджест за %s отправлен (сообщение %s)", day, message_id)
+        log.info("Дайджест за %s отправлен", day)
 
     # --- раздачи ---
 
@@ -368,23 +362,7 @@ class Bot:
                          ", ".join(release.label for release in earlier))
 
         self._state.save()
-        if fresh:
-            self.refresh_digest()
         return fresh
-
-    def refresh_digest(self) -> bool:
-        """Переписывает сегодняшнее сообщение — новыми ссылками на раздачи.
-
-        Второго сообщения бот не отправляет никогда: если правка не прошла,
-        ссылки просто дождутся следующего дайджеста.
-        """
-        day = self._state.last_digest
-        message_id = self._state.digest_message
-        if not day or not message_id or not self._state.watching(day):
-            return False
-
-        text = self.digest(day, updated=self.now().strftime("%H:%M"))
-        return self._vk.edit_message(self._cfg.peer_id, message_id, text)
 
     def check_due(self, moment: datetime) -> bool:
         if not self._cfg.watch:

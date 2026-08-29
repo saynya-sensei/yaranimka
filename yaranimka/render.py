@@ -29,7 +29,7 @@ HELP = """🌸 Я подсказываю, что из онгоингов вых�
 • /раздачи — доступные торренты к вышедшим сериям
 • /помощь — это сообщение
 
-Второй раз за день писать не буду: как выйдет серия, ищу русскую озвучку и субтитры и дописываю ссылки прямо в утреннее сообщение.
+Второй раз за день сама писать не буду. Торренты с русской озвучкой и субтитрами ищу молча — спрашивайте /раздачи, когда понадобятся.
 
 Обращайтесь через «/», «!» или упоминание — иначе я не отзовусь и не буду лезть в ваш разговор."""
 
@@ -101,15 +101,12 @@ def returned_notice(user_id: int, name: str) -> str:
     return f"🚪 {mention(user_id, name)} вернулся в беседу сам и был исключён. Пригласите его заново, если это ошибка."
 
 
-def _line(ep: Episode, tz: timezone, releases: Sequence[Release] = ()) -> str:
+def _line(ep: Episode, tz: timezone) -> str:
     episode = f"{ep.episode} серия" if ep.episode else "новая серия"
     # Всего серий — голой цифрой в скобках: слово «серий» тут повторять
     # незачем, оно уже стоит рядом. Ноль означает «Shikimori не знает».
     total = f" ({ep.total})" if ep.total else ""
-    parts = [f"• {ep.title}{total} — {episode}, {ep.local_time(tz)}"]
-    for release in releases:
-        parts.append(f"  {release.icon} {release.label}: {release.url}")
-    return "\n".join(parts)
+    return f"• {ep.title}{total} — {episode}, {ep.local_time(tz)}"
 
 
 def daily_digest(
@@ -119,19 +116,16 @@ def daily_digest(
     *,
     today: date | None = None,
     max_items: int = 20,
-    releases: dict[str, Sequence[Release]] | None = None,
     news: Sequence[News] = (),
     season: str = "",
     hour: int | None = None,
-    updated: str | None = None,
     limit: int = MAX_LEN,
 ) -> str:
     """Расписание на один день — ровно одним сообщением.
 
-    Единственная ссылка в строке — на раздачу, и появляется она только когда
-    раздача есть. Сообщение одно и правится на месте, резать его на части
-    нельзя, поэтому при переполнении жертвуем по очереди: сначала новости,
-    потом сезонный блок, и только в последнюю очередь режем само расписание.
+    Сообщение единственное, резать его на части нельзя, поэтому при
+    переполнении жертвуем по очереди: сначала новости, потом сезонный блок,
+    и только в последнюю очередь режем само расписание.
     """
     hello = f"{greeting(hour if hour is not None else 12)}, любимые накамычи! 🌸"
     when = human_date(day, weekday=True).capitalize()
@@ -143,13 +137,10 @@ def daily_digest(
     else:
         head = f"{hello}\n\n{when} — {today_word}выходит {count_word}"
 
-    found = releases or {}
-
     def build(count: int, with_news: bool, with_season: bool) -> str:
         text = head
         if episodes:
-            body = "\n".join(_line(ep, tz, found.get(ep.key, ())) for ep in episodes[:count])
-            text += "\n\n" + body
+            text += "\n\n" + "\n".join(_line(ep, tz) for ep in episodes[:count])
             hidden = len(episodes) - count
             if hidden > 0:
                 text += f"\n\n…и ещё {hidden} {plural(hidden, 'серия', 'серии', 'серий')}"
@@ -158,8 +149,6 @@ def daily_digest(
         if with_news and news:
             notes = "\n".join(f"• {item.title}\n  {item.url}" for item in news)
             text += f"\n\n📰 Что нового в аниме\n\n{notes}"
-        if updated:
-            text += f"\n\nОбновлено в {updated}"
         return text
 
     count = max(1, min(max_items, len(episodes))) if episodes else 0

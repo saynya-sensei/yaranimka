@@ -29,12 +29,10 @@ class TestState:
         first = State(path)
         first.watch(episode(), DAY)
         first.add_release("62513:7", DUB_RELEASE)
-        first.mark_digest(DAY, 4242)
+        first.mark_digest(DAY)
         first.save()
 
-        again = State(path)
-        assert again.digest_message == 4242
-        rows = again.watching(DAY)
+        rows = State(path).watching(DAY)
         assert len(rows) == 1
         assert rows[0].titles == ["Clevatess II", "Клеватесс 2"]
         assert rows[0].releases[0].url == DUB_RELEASE.url
@@ -61,13 +59,6 @@ class TestState:
         assert len(state.watching(DAY)) == 1
         assert len(state.watching()) == 2
 
-    def test_message_id_belongs_to_its_day(self, tmp_path):
-        state = State(tmp_path / "state.json")
-        state.mark_digest(DAY, 4242)
-        state.mark_digest(DAY + timedelta(days=1), None)
-        # Вчерашнее сообщение больше не наше: править его нельзя.
-        assert state.digest_message is None
-
     def test_broken_row_is_dropped(self, tmp_path):
         path = tmp_path / "state.json"
         path.write_text('{"watch": {"1:7": {"title": "x"}}}', encoding="utf-8")
@@ -80,21 +71,22 @@ class TestState:
         assert (back.key, back.title, back.romaji) == ("62513:7", "Клеватесс 2", "Clevatess II")
 
 
-class TestDigestWithReleases:
-    def test_links_appear_in_the_list(self):
-        ep = episode()
-        text = render.daily_digest([ep], DAY, TZ, today=DAY, releases={ep.key: [DUB_RELEASE, SUB_RELEASE]})
-        assert "  🔊 озвучка: https://anilibria.top/anime/releases/release/youjo-senki-ii" in text
-        assert "  📝 субтитры: https://nyaa.si/view/222" in text
+class TestDigestHasNoLinks:
+    """Утренний пост — только расписание: ссылки живут в команде «раздачи»."""
 
-    def test_line_without_releases_is_unchanged(self):
-        ep = episode()
-        text = render.daily_digest([ep], DAY, TZ, today=DAY)
-        assert "озвучка" not in text and "http" not in text
+    def test_no_links_even_when_releases_are_known(self, tmp_path):
+        state = State(tmp_path / "state.json")
+        state.watch(episode(), DAY)
+        state.add_release("62513:7", DUB_RELEASE)
 
-    def test_update_time_is_shown(self):
-        text = render.daily_digest([episode()], DAY, TZ, today=DAY, updated="19:45")
-        assert text.rstrip().endswith("Обновлено в 19:45")
+        rows = state.watching(DAY)
+        text = render.daily_digest([row.to_episode() for row in rows], DAY, TZ, today=DAY)
+        assert "http" not in text
+        assert "озвучка" not in text
+
+    def test_no_update_stamp(self):
+        text = render.daily_digest([episode()], DAY, TZ, today=DAY)
+        assert "Обновлено" not in text
 
 
 class TestSingleMessage:
@@ -103,22 +95,17 @@ class TestSingleMessage:
                 for i in range(count)]
 
     def test_always_fits_one_message(self):
-        episodes = self.many(40)
-        found = {ep.key: [DUB_RELEASE, SUB_RELEASE] for ep in episodes}
-        text = render.daily_digest(episodes, DAY, TZ, today=DAY, max_items=40, releases=found, limit=4000)
+        text = render.daily_digest(self.many(40), DAY, TZ, today=DAY, max_items=40, limit=4000)
         assert len(text) <= 4000
 
-    def test_list_is_trimmed_only_as_a_last_resort(self):
-        episodes = self.many(40)
-        found = {ep.key: [DUB_RELEASE, SUB_RELEASE] for ep in episodes}
-        text = render.daily_digest(episodes, DAY, TZ, today=DAY, max_items=40, releases=found, limit=1500)
+    def test_list_is_trimmed_when_too_long(self):
+        text = render.daily_digest(self.many(40), DAY, TZ, today=DAY, max_items=40, limit=1500)
         assert len(text) <= 1500
         assert "…и ещё" in text
 
     def test_short_day_keeps_everything(self):
-        ep = episode()
-        text = render.daily_digest([ep], DAY, TZ, today=DAY, releases={ep.key: [DUB_RELEASE]})
-        assert "…и ещё" not in text and "anilibria.top" in text
+        text = render.daily_digest([episode()], DAY, TZ, today=DAY)
+        assert "…и ещё" not in text
 
 
 class TestStatusCommand:
@@ -222,7 +209,7 @@ class TestNews:
     def test_news_survive_a_restart(self, tmp_path):
         path = tmp_path / "state.json"
         first = State(path)
-        first.mark_digest(DAY, 4242, [self.note(1)])
+        first.mark_digest(DAY, [self.note(1)])
         first.save()
 
         again = State(path).digest_news
@@ -230,8 +217,8 @@ class TestNews:
 
     def test_yesterday_news_are_not_ours(self, tmp_path):
         state = State(tmp_path / "state.json")
-        state.mark_digest(DAY, 4242, [self.note(1)])
-        state.mark_digest(DAY + timedelta(days=1), None, [])
+        state.mark_digest(DAY, [self.note(1)])
+        state.mark_digest(DAY + timedelta(days=1), [])
         assert state.digest_news == []
 
 

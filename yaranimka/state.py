@@ -1,8 +1,8 @@
 """Память между запусками: отправленный дайджест и его строки.
 
 Дневной список хранится целиком, а не пересобирается из календаря: как только
-серия выходит, Shikimori переводит тайтл на следующую и сегодняшний список
-тает прямо на глазах. Редактировать сообщение было бы уже нечем.
+серия выходит, Shikimori переводит тайтл на следующую, и к вечеру список тает
+прямо на глазах. Команде «сегодня» и поиску раздач он нужен весь день.
 """
 
 from __future__ import annotations
@@ -105,12 +105,6 @@ class State:
         return digest if digest.get("day") == day else {}
 
     @property
-    def digest_message(self) -> int | None:
-        """Идентификатор отправленного сегодня сообщения — его и правим."""
-        message_id = self._today_digest().get("message_id")
-        return int(message_id) if message_id else None
-
-    @property
     def digest_news(self) -> list[News]:
         """Новости того же снимка: при правке сообщения они меняться не должны."""
         out = []
@@ -126,12 +120,10 @@ class State:
         """Сезонный блок того же снимка — он тоже не должен меняться в правках."""
         return str(self._today_digest().get("season") or "")
 
-    def mark_digest(self, day: date, message_id: int | None,
-                    news: list[News] | None = None, season: str = "") -> None:
+    def mark_digest(self, day: date, news: list[News] | None = None, season: str = "") -> None:
         self._data["last_digest"] = day.isoformat()
         self._data["digest"] = {
             "day": day.isoformat(),
-            "message_id": message_id,
             "news": [item.as_dict() for item in (news or [])],
             "season": season,
         }
