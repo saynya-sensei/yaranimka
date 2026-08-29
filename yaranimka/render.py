@@ -103,7 +103,10 @@ def returned_notice(user_id: int, name: str) -> str:
 
 def _line(ep: Episode, tz: timezone, releases: Sequence[Release] = ()) -> str:
     episode = f"{ep.episode} серия" if ep.episode else "новая серия"
-    parts = [f"• {ep.title} — {episode}, {ep.local_time(tz)}"]
+    # Всего серий — голой цифрой в скобках: слово «серий» тут повторять
+    # незачем, оно уже стоит рядом. Ноль означает «Shikimori не знает».
+    total = f" ({ep.total})" if ep.total else ""
+    parts = [f"• {ep.title}{total} — {episode}, {ep.local_time(tz)}"]
     for release in releases:
         parts.append(f"  {release.icon} {release.label}: {release.url}")
     return "\n".join(parts)

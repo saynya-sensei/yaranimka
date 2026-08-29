@@ -320,3 +320,38 @@ class TestTimezone:
     def test_offset_is_taken_from_the_environment(self, monkeypatch):
         monkeypatch.setenv("YARANIMKA_TZ_OFFSET", "4")
         assert Config().tz_offset == 4
+
+
+class TestEpisodeTotal:
+    """Всего серий — голой цифрой в скобках, чтобы не тратить символы."""
+
+    def total(self, count: int) -> Episode:
+        return Episode(1, "Тайтл", 7, datetime(2026, 8, 19, 15, 0, tzinfo=TZ),
+                       7.5, "u", total=count)
+
+    def test_shown_after_the_title(self):
+        text = render.daily_digest([self.total(13)], date(2026, 8, 19), TZ)
+        assert "• Тайтл (13) — 7 серия, 15:00" in text
+
+    def test_unknown_length_shows_nothing(self):
+        # У части онгоингов Shikimori числа серий не знает и отдаёт ноль.
+        text = render.daily_digest([self.total(0)], date(2026, 8, 19), TZ)
+        assert "• Тайтл — 7 серия, 15:00" in text
+        assert "()" not in text
+
+    def test_parsed_from_the_calendar(self):
+        ep = _parse({
+            "next_episode": 7,
+            "next_episode_at": "2026-08-19T15:00:00+03:00",
+            "anime": {"id": 1, "name": "Clevatess", "russian": "Клеватесс", "episodes": 13},
+        })
+        assert ep is not None and ep.total == 13
+
+    def test_missing_field_is_zero(self):
+        ep = _parse({"next_episode_at": "2026-08-19T15:00:00+03:00",
+                     "anime": {"id": 1, "name": "Clevatess"}})
+        assert ep is not None and ep.total == 0
+
+    def test_week_digest_shows_it_too(self):
+        text = render.week_digest([self.total(24)], date(2026, 8, 19), TZ)
+        assert "• Тайтл (24) —" in text

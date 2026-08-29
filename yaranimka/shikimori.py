@@ -46,6 +46,9 @@ class Episode:
     score: float
     url: str
     romaji: str = ""
+    # Сколько серий всего. У части онгоингов Shikimori этого не знает
+    # и отдаёт ноль — тогда число просто не показываем.
+    total: int = 0
 
     @property
     def titles(self) -> list[str]:
@@ -99,6 +102,7 @@ def _parse(entry: dict) -> Episode | None:
         score=_score(anime),
         url=f"{API}{anime.get('url', f'/animes/{anime_id}')}",
         romaji=(anime.get("name") or "").strip(),
+        total=int(anime.get("episodes") or 0),
     )
 
 

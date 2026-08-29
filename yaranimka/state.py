@@ -31,6 +31,7 @@ class Watched:
     aired: datetime
     url: str
     releases: list[Release]
+    total: int = 0
     # Раздачи предыдущей серии: их показываем, пока к свежей ничего нет.
     previous: list[Release] = field(default_factory=list)
     previous_episode: int = 0
@@ -51,7 +52,8 @@ class Watched:
     def to_episode(self) -> Episode:
         """Обратно в Episode — чтобы дайджест собирался одним и тем же кодом."""
         anime_id = int(self.key.split(":")[0]) if self.key.split(":")[0].isdigit() else 0
-        return Episode(anime_id, self.title, self.episode, self.aired, 0.0, self.url, self.romaji)
+        return Episode(anime_id, self.title, self.episode, self.aired,
+                       0.0, self.url, self.romaji, self.total)
 
     def as_dict(self) -> dict:
         return {
@@ -61,6 +63,7 @@ class Watched:
             "episode": self.episode,
             "aired": self.aired.isoformat(),
             "url": self.url,
+            "total": self.total,
             "releases": [release.as_dict() for release in self.releases],
             "previous": [release.as_dict() for release in self.previous],
             "previous_episode": self.previous_episode,
@@ -147,6 +150,7 @@ class State:
                     episode=int(raw["episode"]),
                     aired=datetime.fromisoformat(raw["aired"]),
                     url=raw.get("url", ""),
+                    total=int(raw.get("total") or 0),
                     releases=[Release.from_dict(item) for item in raw.get("releases", [])],
                     previous=[Release.from_dict(item) for item in raw.get("previous", [])],
                     previous_episode=int(raw.get("previous_episode") or 0),
@@ -166,7 +170,8 @@ class State:
             return False
         self._data["watch"][episode.key] = Watched(
             key=episode.key, day=day, title=episode.title, romaji=episode.romaji,
-            episode=episode.episode, aired=episode.at, url=episode.url, releases=[],
+            episode=episode.episode, aired=episode.at, url=episode.url,
+            total=episode.total, releases=[],
         ).as_dict()
         return True
 

@@ -233,3 +233,23 @@ class TestNews:
         state.mark_digest(DAY, 4242, [self.note(1)])
         state.mark_digest(DAY + timedelta(days=1), None, [])
         assert state.digest_news == []
+
+
+class TestTotalSurvives:
+    def test_stored_and_restored(self, tmp_path):
+        path = tmp_path / "state.json"
+        state = State(path)
+        state.watch(Episode(62513, "Клеватесс 2", 7, AIRED, 7.7, "u",
+                            romaji="Clevatess II", total=13), DAY)
+        state.save()
+
+        row = State(path).watching(DAY)[0]
+        assert row.total == 13
+        assert row.to_episode().total == 13
+
+    def test_digest_keeps_it_after_a_restart(self, tmp_path):
+        state = State(tmp_path / "state.json")
+        state.watch(Episode(1, "Тайтл", 7, AIRED, 7.0, "u", total=12), DAY)
+        rows = state.watching(DAY)
+        text = render.daily_digest([row.to_episode() for row in rows], DAY, TZ)
+        assert "• Тайтл (12) —" in text
