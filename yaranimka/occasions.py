@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,11 @@ class Holiday:
     day: int
     title: str
     description: str
+    image: str | None = None
+
+    @property
+    def image_path(self) -> Path | None:
+        return Path(__file__).parent / self.image if self.image else None
 
 
 # Даты без года повторяются ежегодно. Порядок сохранён по календарю.
@@ -88,7 +94,7 @@ HOLIDAYS = (
     Holiday(4, 11, "День анимешника", "неофициальный, распространен в РУ сегменте и празднуется в сети."),
     Holiday(4, 15, "День аниме", "неофициальный, распространён в США и международном интернете."),
     Holiday(10, 22, "День аниме в Японии", "связан с выходом «Легенды о белой змее» (Hakujaden) в 1958 году. Дата упоминается в материалах Японского патентного ведомства."),
-    Holiday(11, 14, "День основания нашего аниме-клуба «yarАнимkа»", "клуб основан в 2019 году."),
+    Holiday(11, 14, "День основания нашего аниме-клуба «yarАнимkа»", "клуб основан в 2019 году.", "assets/club_foundation.jpg"),
     Holiday(12, 15, "День отаку", "неофициальный, празднуется в сети."),
 )
 
@@ -99,6 +105,10 @@ def birthdays_on(day: date) -> list[Birthday]:
 
 def holidays_on(day: date) -> list[Holiday]:
     return [holiday for holiday in HOLIDAYS if (holiday.month, holiday.day) == (day.month, day.day)]
+
+
+def holiday_image(day: date) -> Path | None:
+    return next((holiday.image_path for holiday in holidays_on(day) if holiday.image_path), None)
 
 
 def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:

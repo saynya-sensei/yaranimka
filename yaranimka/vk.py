@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import random
 import time
+from pathlib import Path
 
 import httpx
 
@@ -107,14 +108,55 @@ class VKClient:
 
         raise VKError(0, f"{method}: не ответил после нескольких попыток")
 
-    def send_message(self, peer_id: int, text: str) -> int | None:
+    def upload_message_photo(self, peer_id: int, path: str | Path) -> str:
+        """Загрузить фото для сообщения и вернуть строку attachment VK."""
+        photo_path = Path(path)
+        upload = self.call("photos.getMessagesUploadServer", peer_id=peer_id)
+        upload_url = upload.get("upload_url") if isinstance(upload, dict) else None
+        if not upload_url:
+            raise VKError(0, "VK не вернул адрес загрузки фотографии")
+
+        with photo_path.open("rb") as photo:
+            response = self._client.post(
+                upload_url,
+                files={"photo": (photo_path.name, photo, "image/jpeg")},
+            )
+        response.raise_for_status()
+        uploaded = response.json()
+        if not isinstance(uploaded, dict) or not all(
+            key in uploaded for key in ("server", "photo", "hash")
+        ):
+            raise VKError(0, "VK вернул неполный ответ при загрузке фотографии")
+
+        saved = self.call(
+            "photos.saveMessagesPhoto",
+            server=uploaded["server"], photo=uploaded["photo"], hash=uploaded["hash"],
+        )
+        if not isinstance(saved, list) or not saved:
+            raise VKError(0, "VK не сохранил фотографию для сообщения")
+        image = saved[0]
+        try:
+            return f"photo{int(image['owner_id'])}_{int(image['id'])}"
+        except (KeyError, TypeError, ValueError) as exc:
+            raise VKError(0, "VK вернул неполный идентификатор фотографии") from exc
+
+    def send_message(
+        self, peer_id: int, text: str, *, photo_path: str | Path | None = None,
+    ) -> int | None:
         """Отправка от лица сообщества — токен сообщества иначе и не умеет.
 
         Возвращает идентификатор первой части: сам бот его не использует,
         но в логе он помогает найти сообщение вручную.
         """
         first: int | None = None
-        for part in split_message(text):
+        if self._dry_run:
+            if photo_path is not None:
+                log.info("[dry-run] к сообщению в %s прикреплено бы фото %s", peer_id, photo_path)
+        attachment = (
+            self.upload_message_photo(peer_id, photo_path)
+            if photo_path is not None and not self._dry_run else None
+        )
+        for index, part in enumerate(split_message(text)):
             if self._dry_run:
                 log.info("[dry-run] в %s:\n%s", peer_id, part)
                 continue
@@ -122,6 +164,7 @@ class VKClient:
                 "messages.send",
                 peer_id=peer_id,
                 message=part,
+                attachment=attachment if index == 0 else None,
                 random_id=random.getrandbits(31),
                 disable_mentions=1,
                 dont_parse_links=0,

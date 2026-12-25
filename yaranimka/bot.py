@@ -298,7 +298,11 @@ class Bot:
         if stage < 2:
             greeting = occasions.greeting_post(birthdays, holidays)
             if greeting:
-                self._vk.send_message(cfg.peer_id, greeting)
+                image = occasions.holiday_image(day)
+                if image:
+                    self._vk.send_message(cfg.peer_id, greeting, photo_path=image)
+                else:
+                    self._vk.send_message(cfg.peer_id, greeting)
             if remember:
                 self._state.mark_digest_progress(day, 2, news, season)
                 self._state.save()
