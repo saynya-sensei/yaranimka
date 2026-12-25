@@ -110,8 +110,14 @@ def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:
     """Одно общее поздравление на все события сегодняшнего дня."""
     blocks = []
     if birthdays:
-        names = ", ".join(person.name for person in birthdays)
-        blocks.append(f"🎂 Сегодня день рождения у {names}!\nПоздравляем и желаем счастья, здоровья, вдохновения и побольше радостных моментов! 🌸")
+        names = ", ".join(
+            f"{person.name} (@{person.screen_name})" for person in birthdays
+        )
+        blocks.append(
+            f"🎂 Сегодня день рождения празднует несколько накамычей: {names}!\n"
+            "Обязательно поздравьте их с праздником и пожелайте самого лучшего "
+            "и анимешного! 🌸"
+        )
     if holidays:
         lines = [f"• {holiday.title} — {holiday.description}" for holiday in holidays]
         blocks.append("🎉 Сегодня также отмечаем:\n" + "\n".join(lines))
