@@ -120,6 +120,38 @@ class State:
         """Сезонный блок того же снимка — он тоже не должен меняться в правках."""
         return str(self._today_digest().get("season") or "")
 
+    def digest_stage(self, day: date) -> int:
+        """Этап ежедневной отправки: 0 — не начинали, 1–3 — посты отправлены."""
+        progress = self._data.get("digest_progress") or {}
+        if not isinstance(progress, dict) or progress.get("day") != day.isoformat():
+            return 0
+        try:
+            return max(0, min(3, int(progress.get("stage", 0))))
+        except (TypeError, ValueError):
+            return 0
+
+    def digest_progress_content(self, day: date) -> tuple[list[News], str]:
+        progress = self._data.get("digest_progress") or {}
+        if not isinstance(progress, dict) or progress.get("day") != day.isoformat():
+            return [], ""
+        news = []
+        for raw in progress.get("news") or []:
+            try:
+                news.append(News.from_dict(raw))
+            except (KeyError, TypeError, ValueError):
+                continue
+        return news, str(progress.get("season") or "")
+
+    def mark_digest_progress(
+        self, day: date, stage: int, news: list[News] | None = None, season: str = "",
+    ) -> None:
+        self._data["digest_progress"] = {
+            "day": day.isoformat(),
+            "stage": stage,
+            "news": [item.as_dict() for item in (news or [])],
+            "season": season,
+        }
+
     def mark_digest(self, day: date, news: list[News] | None = None, season: str = "") -> None:
         self._data["last_digest"] = day.isoformat()
         self._data["digest"] = {
@@ -127,6 +159,7 @@ class State:
             "news": [item.as_dict() for item in (news or [])],
             "season": season,
         }
+        self._data.pop("digest_progress", None)
 
     # --- строки дневного списка ---
 

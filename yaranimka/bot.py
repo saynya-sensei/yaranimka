@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 
 import httpx
 
-from . import config, render, torrents
+from . import config, occasions, render, torrents
 from .__init__ import __version__
 from .commands import parse
 from .config import Config
@@ -268,25 +268,50 @@ class Bot:
         hour, minute = self._cfg.daily
         if (moment.hour, moment.minute) < (hour, minute):
             return False
+        if self._state.digest_stage(moment.date()):
+            return True
         return self._state.last_digest != moment.date()
 
     def send_digest(self, day: date | None = None, *, remember: bool = True) -> None:
         cfg = self._cfg
         today = self.now().date()
         day = day or today
-        episodes = self.episodes_on(day)
-        news, season = self.news(), self.season(day)
+        stage = self._state.digest_stage(day) if remember else 0
+        if stage < 1:
+            episodes = self.episodes_on(day)
+            news, season = self.news(), self.season(day)
+            self._vk.send_message(cfg.peer_id, render.daily_digest(
+                episodes, day, cfg.tz,
+                today=today, max_items=cfg.max_items,
+                news=news, season=season, hour=self.now().hour,
+            ))
+            if remember:
+                if cfg.watch:
+                    self.remember(episodes, day)
+                self._state.mark_digest_progress(day, 1, news, season)
+                self._state.save()
+        else:
+            news, season = self._state.digest_progress_content(day)
 
-        self._vk.send_message(cfg.peer_id, render.daily_digest(
-            episodes, day, cfg.tz,
-            today=today, max_items=cfg.max_items,
-            news=news, season=season, hour=self.now().hour,
-        ))
+        birthdays = occasions.birthdays_on(day)
+        holidays = occasions.holidays_on(day)
+        if stage < 2:
+            greeting = occasions.greeting_post(birthdays, holidays)
+            if greeting:
+                self._vk.send_message(cfg.peer_id, greeting)
+            if remember:
+                self._state.mark_digest_progress(day, 2, news, season)
+                self._state.save()
+
+        if stage < 3:
+            if birthdays:
+                self._vk.send_message(cfg.peer_id, occasions.profiles_post(birthdays))
+            if remember:
+                self._state.mark_digest_progress(day, 3, news, season)
+                self._state.save()
 
         # Дневной список сохраняем целиком: календарь к вечеру растает,
         # а команде «сегодня» и поиску раздач он нужен весь день.
-        if cfg.watch:
-            self.remember(episodes, day)
         if remember:
             self._state.mark_digest(day, news, season)
         self._state.save()
