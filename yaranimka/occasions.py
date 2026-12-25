@@ -13,11 +13,6 @@ class Birthday:
     screen_name: str
     name: str
 
-    @property
-    def profile_url(self) -> str:
-        return f"https://vk.ru/{self.screen_name}"
-
-
 @dataclass(frozen=True)
 class Holiday:
     month: int
@@ -125,5 +120,5 @@ def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:
 
 
 def profiles_post(birthdays: list[Birthday]) -> str:
-    """Ссылки на профили: по одной строке на каждого именинника."""
-    return "\n".join(f"Профиль {person.profile_url}" for person in birthdays)
+    """Упоминания профилей: по одной строке на каждого именинника."""
+    return "\n".join(f"Профиль @{person.screen_name}" for person in birthdays)
