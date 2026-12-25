@@ -119,6 +119,6 @@ def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:
     return "\n\n".join(blocks)
 
 
-def profiles_post(birthdays: list[Birthday]) -> str:
-    """Упоминания профилей: по одной строке на каждого именинника."""
-    return "\n".join(f"Профиль @{person.screen_name}" for person in birthdays)
+def profile_posts(birthdays: list[Birthday]) -> list[str]:
+    """Отдельный пост со ссылкой на профиль каждого именинника."""
+    return [f"Профиль @{person.screen_name}" for person in birthdays]

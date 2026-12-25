@@ -304,10 +304,16 @@ class Bot:
                 self._state.save()
 
         if stage < 3:
-            if birthdays:
-                self._vk.send_message(cfg.peer_id, occasions.profiles_post(birthdays))
+            profile_posts = occasions.profile_posts(birthdays)
+            sent = self._state.digest_profiles_sent(day) if remember else 0
+            for index in range(sent, len(profile_posts)):
+                profile_post = profile_posts[index]
+                self._vk.send_message(cfg.peer_id, profile_post)
+                if remember:
+                    self._state.mark_digest_progress(day, 2, news, season, index + 1)
+                    self._state.save()
             if remember:
-                self._state.mark_digest_progress(day, 3, news, season)
+                self._state.mark_digest_progress(day, 3, news, season, len(profile_posts))
                 self._state.save()
 
         # Дневной список сохраняем целиком: календарь к вечеру растает,

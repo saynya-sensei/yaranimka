@@ -142,14 +142,25 @@ class State:
                 continue
         return news, str(progress.get("season") or "")
 
+    def digest_profiles_sent(self, day: date) -> int:
+        progress = self._data.get("digest_progress") or {}
+        if not isinstance(progress, dict) or progress.get("day") != day.isoformat():
+            return 0
+        try:
+            return max(0, int(progress.get("profiles_sent", 0)))
+        except (TypeError, ValueError):
+            return 0
+
     def mark_digest_progress(
         self, day: date, stage: int, news: list[News] | None = None, season: str = "",
+        profiles_sent: int = 0,
     ) -> None:
         self._data["digest_progress"] = {
             "day": day.isoformat(),
             "stage": stage,
             "news": [item.as_dict() for item in (news or [])],
             "season": season,
+            "profiles_sent": profiles_sent,
         }
 
     def mark_digest(self, day: date, news: list[News] | None = None, season: str = "") -> None:
