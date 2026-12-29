@@ -125,7 +125,7 @@ def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:
         )
         blocks.append(
             f"{birthday_head} {names}!\n"
-            "Обязательно поздравьте их с праздником и пожелайте самого лучшего "
+            "Обязательно напишите поздравление с праздником и пожелайте самого лучшего "
             "и анимешного! 🌸"
         )
     if holidays:
