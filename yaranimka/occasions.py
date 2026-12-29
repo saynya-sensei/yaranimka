@@ -132,8 +132,3 @@ def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:
         lines = [f"• {holiday.title} — {holiday.description}" for holiday in holidays]
         blocks.append("🎉 Сегодня также отмечаем:\n" + "\n".join(lines))
     return "\n\n".join(blocks)
-
-
-def profile_posts(birthdays: list[Birthday]) -> list[str]:
-    """Отдельный пост со ссылкой на профиль каждого именинника."""
-    return [f"Профиль @{person.screen_name}" for person in birthdays]
