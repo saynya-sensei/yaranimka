@@ -113,6 +113,12 @@ def holiday_image(day: date) -> Path | None:
     return next((holiday.image_path for holiday in holidays_on(day) if holiday.image_path), None)
 
 
+def greeting_image(day: date) -> Path | None:
+    if birthdays_on(day):
+        return Path(__file__).parent / "assets" / "birthday_greeting.jpg"
+    return holiday_image(day)
+
+
 def greeting_post(birthdays: list[Birthday], holidays: list[Holiday]) -> str:
     """Одно общее поздравление на все события сегодняшнего дня."""
     blocks = []

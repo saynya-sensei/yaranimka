@@ -298,7 +298,7 @@ class Bot:
         if stage < 2:
             greeting = occasions.greeting_post(birthdays, holidays)
             if greeting:
-                image = occasions.holiday_image(day)
+                image = occasions.greeting_image(day)
                 if image:
                     self._vk.send_message(cfg.peer_id, greeting, photo_path=image)
                 else:
